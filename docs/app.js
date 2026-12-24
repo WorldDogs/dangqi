@@ -46,7 +46,7 @@ function drawMonth() {
 function show(m, k = start) {
   month = m; start = k;
   $('days').hidden = $('scroll').hidden = !!m; $('month').hidden = !m;
-  $('view').textContent = m ? '课表' : '月历';
+  $('v-week').setAttribute('aria-pressed', String(!m)); $('v-month').setAttribute('aria-pressed', String(!!m));
   $('prev').setAttribute('aria-label', m ? '上个月' : '前七天');
   $('next').setAttribute('aria-label', m ? '下个月' : '后七天');
   closeMenu(); if (!before) say('');
@@ -153,7 +153,8 @@ const jump = k => month ? show(addMonths(k, 0)) : go(k);
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('today').onclick = () => jump(today);
-$('view').onclick = () => show(month ? null : addMonths(start, 0));
+$('v-week').onclick = () => { if (month) show(null); };
+$('v-month').onclick = () => { if (!month) show(addMonths(start, 0)); };
 $('date').onclick = e => { try { e.target.showPicker(); } catch { /* 老系统点一下自己会弹 */ } };
 $('date').onchange = e => jump(e.target.value || month || start);
 

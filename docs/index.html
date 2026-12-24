@@ -20,7 +20,7 @@
   <label id="jump"><span id="range"></span><input id="date" type="date" aria-label="跳到某一天"></label>
   <button id="next" aria-label="后七天">›</button>
   <button id="today">今天</button>
-  <button id="view">月历</button>
+  <div id="view" role="group" aria-label="怎么看"><button id="v-week" aria-pressed="true" aria-label="按周看">周</button><button id="v-month" aria-pressed="false" aria-label="按月看">月</button></div>
   <button id="more" aria-label="备份与恢复" aria-expanded="false">⋯</button>
 </header>
 <div id="days"></div>
