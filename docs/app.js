@@ -9,7 +9,7 @@ const make = (tag, cls, parent) => { const n = document.createElement(tag); if (
 
 let today = now(), start = today, list = [], draft = null, before = null, broken = false;
 // view：正在按日、周、月哪种看；start：周从哪天开始；day：选中的那天；month：月历是哪个月；rowH：周里一小时多高。
-let view = 'week', day = today, month = null, rowH = 40;
+let view = 'week', day = today, month = null, rowH = 40, picked = false; // picked：day 是人点的，不是自动选的
 const weekday = k => `周${'日一二三四五六'[toDate(k).getDay()]}`;
 
 function load() {
@@ -40,7 +40,7 @@ function drawMonth() {
     make('span', '', c).textContent = toDate(k).getDate();
     if (n) make('i', '', c).textContent = `${n}单`;
     c.setAttribute('aria-label', `${md(k)}，${n ? `已定${n}单` : '没有档期'}`);
-    c.onclick = () => { day = start = k; show('week'); };
+    c.onclick = () => { day = start = k; picked = true; show('week'); };
   }
   $('range').textContent = `${d0.getFullYear()}年${d0.getMonth() + 1}月`;
   $('date').value = month;
@@ -67,7 +67,7 @@ function draw() {
 const chips = (box, name) => { for (const x of notes(name)) make('span', '', box).textContent = x; };
 const minuteNow = () => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); };
 const current = () => onDay(list, now()).find(b => b.s <= minuteNow() && minuteNow() < b.e)?.id;
-let shownCurrent;
+let shownCurrent, fresh = false, worker = null; // fresh：新版已备好，等着换上
 
 function drawDay() {
   const box = $('day'), booked = onDay(list, day), cur = shownCurrent = current();
@@ -109,7 +109,12 @@ function drawWeek() {
   make('span', '', days);
   // 平时从 6 点画起；这几天里有更早的单子，就从那个钟点画起。
   const week = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  if (!week.includes(day)) day = week.includes(today) ? today : start;
+  // 没人点过哪天，就自动选从今天起第一个有单的，左边一打开就有时间可看。
+  if (!week.includes(day)) picked = false;
+  if (!picked) {
+    const from = week.includes(today) ? today : start;
+    day = week.find(k => k >= from && onDay(list, k).length) ?? from;
+  }
   const open0 = Math.min(OPEN, ...[...list, draft].filter(b => b && week.includes(b.date)).map(b => Math.floor(b.s / 60) * 60));
   const place = (n, s, e) => {
     n.style.top = `calc(var(--h) * ${(s - open0) / 60} + 1px)`;
@@ -146,7 +151,7 @@ function drawWeek() {
     h.setAttribute('aria-pressed', String(on));
     make('b', '', h).textContent = toDate(k).getDate();
     h.append(isNow ? '今天' : weekday(k));
-    h.onclick = () => { day = k; draw(); };
+    h.onclick = () => { day = k; picked = true; draw(); };
     const col = make('div', 'col' + (on ? ' sel' : ''), grid);
     for (let m = open0; m < CLOSE; m += 60) {
       const c = make('button', 'cell', col);
@@ -176,7 +181,7 @@ function problem() {
   return hit ? `和${hit.name ? `「${hit.name}」` : '已定的'} ${span(hit)} 撞了，换个时间` : '';
 }
 // len：想拍多久。guess：时长还是默认给的，没人改过，可以自动让开下一单。
-function open(x) { draft = { ...x, len: x.e - x.s, guess: !x.id }; day = x.date; say(''); closeMenu(); $('f-name').value = x.name; form(); reveal(); }
+function open(x) { draft = { ...x, len: x.e - x.s, guess: !x.id }; day = x.date; picked = true; say(''); closeMenu(); $('f-name').value = x.name; form(); reveal(); }
 const reveal = () => $(view === 'day' ? 'day' : 'grid').querySelector('.draft')?.scrollIntoView({ block: 'nearest' });
 function shut() { draft = null; form(); }
 function form() {
@@ -195,7 +200,7 @@ function form() {
 
 $('f-date').onchange = e => {
   if (!e.target.value) { e.target.value = draft.date; return; }
-  day = draft.date = e.target.value;
+  day = draft.date = e.target.value; picked = true;
   if (draft.date < start || draft.date > addDays(start, 6)) start = draft.date;
   form();
 };
@@ -226,16 +231,21 @@ $('undo').onclick = () => { if (before) { commit(before, ''); say('已撤销'); 
 // 前后翻一格：一天、七天或一个月。
 function step(n) {
   if (view === 'month') month = addMonths(month, n);
-  else if (view === 'day') day = addDays(day, n);
+  else if (view === 'day') { day = addDays(day, n); picked = true; }
   else start = addDays(start, 7 * n);
   turn();
 }
-function jump(k) { day = start = k; month = addMonths(k, 0); turn(); }
+function jump(k) { day = start = k; picked = true; month = addMonths(k, 0); turn(); }
 function turn() { if (draft) shut(); else draw(); closeMenu(); if (!before) say(''); $('day').scrollTop = 0; }
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('today').onclick = () => jump(today);
-$('v-day').onclick = () => { if (view !== 'day') show('day'); };
+$('v-day').onclick = () => {
+  if (view === 'day') return;
+  // 左边自动选的那天不算数：没人点过，按日看就是看今天。
+  if (!picked && today >= start && today <= addDays(start, 6)) day = today;
+  show('day');
+};
 $('v-week').onclick = () => { if (view !== 'week') show('week'); };
 $('v-month').onclick = () => { if (view !== 'month') { month = addMonths(view === 'week' ? start : day, 0); show('month'); } };
 $('date').onclick = e => { try { e.target.showPicker(); } catch { /* 老系统点一下自己会弹 */ } };
@@ -289,6 +299,7 @@ function fit() {
 addEventListener('resize', fit);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) tick();
+  swap(); worker?.update().catch(() => {});
 });
 // 过了半夜换到新的今天；到点了把「现在」挪到该在的那一单。
 function tick() {
@@ -304,4 +315,13 @@ addEventListener('storage', e => { if (e.key === STORE) { load(); before = null;
 load(); draw(); fit();
 if (broken) say('存着的档期读不出来，原文件没动，可以从备份恢复');
 navigator.storage?.persist?.();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+// 新版下载齐了就自己换上，不用人关了再开。正在填、还能撤销、开着菜单时先等着，切走再换。
+function swap() {
+  if (fresh && (document.hidden || !before) && !draft && $('menu').hidden) { fresh = false; location.reload(); }
+}
+if ('serviceWorker' in navigator) {
+  const had = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) { fresh = true; swap(); } });
+  navigator.serviceWorker.register('sw.js').then(r => { worker = r; });
+}
