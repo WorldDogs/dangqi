@@ -1,4 +1,4 @@
-import { OPEN, CLOSE, STEP, toKey, toDate, addDays, clock, onDay, clash, latestEnd, draftAt, parse } from './core.js';
+import { OPEN, CLOSE, STEP, toKey, toDate, addDays, addMonths, monthDays, clock, onDay, clash, latestEnd, draftAt, parse } from './core.js';
 
 const $ = id => document.getElementById(id);
 const STORE = 'dangqi.v1';
@@ -7,7 +7,7 @@ const md = k => { const d = toDate(k); return `${d.getMonth() + 1}月${d.getDate
 const span = b => `${clock(b.s)}–${clock(b.e)}`;
 const make = (tag, cls, parent) => { const n = document.createElement(tag); if (cls) n.className = cls; parent?.append(n); return n; };
 
-let today = now(), start = today, list = [], draft = null, before = null, broken = false;
+let today = now(), start = today, list = [], draft = null, before = null, broken = false, month = null; // month 有值就是在看月历
 
 function load() {
   const raw = localStorage.getItem(STORE);
@@ -27,7 +27,35 @@ function say(text, undoable = false) {
   $('note').hidden = !text; $('note-text').textContent = text || ''; $('undo').hidden = !undoable;
 }
 
+function drawMonth() {
+  const box = $('month'), m = month.slice(0, 7), d0 = toDate(month);
+  box.textContent = '';
+  for (const w of '一二三四五六日') make('div', 'wd', box).textContent = w;
+  for (const k of monthDays(month)) {
+    const n = onDay(list, k).length;
+    const c = make('button', (k.startsWith(m) ? '' : 'out') + (k === today ? ' now' : ''), box);
+    make('span', '', c).textContent = toDate(k).getDate();
+    if (n) make('i', '', c).textContent = `${n}单`;
+    c.setAttribute('aria-label', `${md(k)}，${n ? `已定${n}单` : '没有档期'}`);
+    c.onclick = () => show(null, k);
+  }
+  $('range').textContent = `${d0.getFullYear()}年${d0.getMonth() + 1}月`;
+  $('date').value = month;
+}
+// 在课表和月历之间切换；k 是课表从哪天开始。
+function show(m, k = start) {
+  month = m; start = k;
+  $('days').hidden = $('scroll').hidden = !!m; $('month').hidden = !m;
+  $('view').textContent = m ? '课表' : '月历';
+  $('prev').setAttribute('aria-label', m ? '上个月' : '前七天');
+  $('next').setAttribute('aria-label', m ? '下个月' : '后七天');
+  closeMenu(); if (!before) say('');
+  if (draft) shut(); else draw();
+  fit();
+}
+
 function draw() {
+  if (month) return drawMonth();
   const days = $('days'), grid = $('grid');
   days.textContent = ''; grid.textContent = '';
   make('span', '', days);
@@ -66,7 +94,8 @@ function draw() {
       place(n, draft); label(n, draft);
     }
   }
-  $('range').textContent = `${md(start)} – ${md(addDays(start, 6))}`;
+  const end = addDays(start, 6);
+  $('range').textContent = `${md(start)}–${end.slice(0, 7) === start.slice(0, 7) ? `${toDate(end).getDate()}日` : md(end)}`;
   $('date').value = start;
 }
 
@@ -119,20 +148,25 @@ $('del').onclick = () => { const b = list.find(x => x.id === draft.id); commit(l
 $('undo').onclick = () => { if (before) { commit(before, ''); say('已撤销'); } };
 
 function go(k) { start = k; if (draft) shut(); else draw(); closeMenu(); if (!before) say(''); }
-$('prev').onclick = () => go(addDays(start, -7));
-$('next').onclick = () => go(addDays(start, 7));
-$('today').onclick = () => go(today);
+const step = n => month ? show(addMonths(month, n)) : go(addDays(start, 7 * n));
+const jump = k => month ? show(addMonths(k, 0)) : go(k);
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
+$('today').onclick = () => jump(today);
+$('view').onclick = () => show(month ? null : addMonths(start, 0));
 $('date').onclick = e => { try { e.target.showPicker(); } catch { /* 老系统点一下自己会弹 */ } };
-$('date').onchange = e => go(e.target.value || start);
+$('date').onchange = e => jump(e.target.value || month || start);
 
 let touch = null;
-$('scroll').addEventListener('touchstart', e => { touch = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
-$('scroll').addEventListener('touchend', e => {
+for (const box of [$('scroll'), $('month')]) {
+box.addEventListener('touchstart', e => { touch = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+box.addEventListener('touchend', e => {
   if (!touch) return;
   const dx = e.changedTouches[0].clientX - touch[0], dy = e.changedTouches[0].clientY - touch[1];
   touch = null;
-  if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) { e.preventDefault(); go(addDays(start, dx < 0 ? 7 : -7)); }
+  if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) { e.preventDefault(); step(dx < 0 ? 1 : -1); }
 });
+}
 
 function closeMenu() { $('menu').hidden = true; $('more').setAttribute('aria-expanded', 'false'); }
 $('more').onclick = () => { const show = $('menu').hidden; if (draft) shut(); say(''); $('menu').hidden = !show; $('more').setAttribute('aria-expanded', String(show)); };
@@ -159,7 +193,7 @@ $('file').onchange = async e => {
 // 行高按屏幕算，让一整天刚好放得下；屏幕太矮就上下滚。
 let width = 0;
 function fit() {
-  if (draft && innerWidth === width) return;
+  if (month || draft && innerWidth === width) return;
   width = innerWidth;
   const css = getComputedStyle(document.body);
   const room = innerHeight - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) - $('scroll').offsetTop + parseFloat(css.paddingTop);

@@ -9,6 +9,17 @@ export const clock = m => `${Math.floor(m / 60)}:${pad(m % 60)}`;
 
 export const onDay = (list, date) => list.filter(b => b.date === date).sort((a, b) => a.s - b.s);
 
+// 月历：周一开头，补齐前后几天，凑成整周。
+export const addMonths = (k, n) => { const d = toDate(k); return toKey(new Date(d.getFullYear(), d.getMonth() + n, 1, 12)); };
+export const monthDays = k => {
+  const first = addMonths(k, 0), last = addDays(addMonths(k, 1), -1);
+  const from = addDays(first, -((toDate(first).getDay() + 6) % 7));
+  const to = addDays(last, (7 - toDate(last).getDay()) % 7);
+  const days = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) days.push(d);
+  return days;
+};
+
 // 和谁撞了；首尾相接不算撞。改自己这一单时不和自己比。
 export const clash = (list, x) =>
   onDay(list, x.date).find(b => b.id !== x.id && x.s < b.e && b.s < x.e) || null;

@@ -20,10 +20,12 @@
   <label id="jump"><span id="range"></span><input id="date" type="date" aria-label="跳到某一天"></label>
   <button id="next" aria-label="后七天">›</button>
   <button id="today">今天</button>
+  <button id="view">月历</button>
   <button id="more" aria-label="备份与恢复" aria-expanded="false">⋯</button>
 </header>
 <div id="days"></div>
 <main id="scroll"><div id="grid"></div></main>
+<main id="month" hidden></main>
 <form id="sheet" hidden>
   <div class="row"><input id="f-date" type="date" aria-label="日期" required><input id="f-name" type="text" placeholder="客人（可不填）" aria-label="客人" autocomplete="off" enterkeyhint="done" maxlength="40"></div>
   <div class="row"><select id="f-s" aria-label="开始时间"></select><span>到</span><select id="f-e" aria-label="结束时间"></select></div>

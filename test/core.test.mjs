@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clash, latestEnd, draftAt, parse, addDays, clock, CLOSE } from '../docs/core.js';
+import { clash, latestEnd, draftAt, parse, addDays, addMonths, monthDays, clock, CLOSE } from '../docs/core.js';
 const D = '2026-12-26';
 const b = (id, s, e, date = D) => ({ id, date, s: s * 60, e: e * 60, name: id });
 const list = [b('甲', 14, 16), b('乙', 18, 20)];
@@ -38,4 +38,15 @@ test('备份原样读回，坏的整个不认', () => {
   assert.deepEqual(parse(JSON.stringify(list)), list);
   for (const bad of ['{}', '[{"id":"1"}]', JSON.stringify([...list, b('坏', 5, 4)]), JSON.stringify([b('坏', 1, 2, '2026-02-31')])])
     assert.throws(() => parse(bad));
+});
+test('月历：周一开头、整周、不缺天', () => {
+  for (let k = '2026-01-01'; k < '2029-01-01'; k = addMonths(k, 1)) {
+    const d = monthDays(k), own = d.filter(x => x.startsWith(k.slice(0, 7)));
+    assert.equal(d.length % 7, 0);
+    assert.equal(new Date(d[0] + 'T12:00').getDay(), 1, k);
+    assert.equal(own.length, new Date(+k.slice(0, 4), +k.slice(5, 7), 0).getDate(), k);
+    assert.equal(new Set(d).size, d.length);
+  }
+  assert.equal(addMonths('2026-12-31', 1), '2027-01-01');
+  assert.equal(addMonths('2027-01-31', -1), '2026-12-01');
 });
