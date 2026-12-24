@@ -25,11 +25,13 @@ header{display:flex;align-items:center;padding:0 4px;flex:none}
 .cell:active{background:var(--tint)}
 .hours div:first-child,.cell:first-child{border-top-color:transparent}
 .bk,.draft{position:absolute;left:1px;right:1px;min-width:0;min-height:0;border-radius:5px;overflow:hidden}
-.bk{background:var(--fill);color:var(--on);font-size:11px;line-height:1.25;padding:2px 1px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;font-variant-numeric:tabular-nums}
-.bk b{font-weight:600;max-width:100%;overflow-wrap:anywhere}
+.bk{background:var(--fill);color:var(--on)}
+.bk,.draft{font-size:11px;line-height:1.25;padding:2px 1px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;font-variant-numeric:tabular-nums}
+.bk b,.draft b{font-weight:600;max-width:100%;overflow-wrap:anywhere}
 .bk.editing{opacity:.35}
-.draft{border:2px dashed var(--fill);background:var(--tint);pointer-events:none}
-.draft.bad{border-color:var(--bad)}
+.draft{border:2px dashed var(--fill);background:var(--tint);pointer-events:none;padding:0}
+.draft.old{border:0;padding:2px 1px;background:var(--fill);color:var(--on);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink);z-index:1}
+.draft.bad{border-color:var(--bad)}.draft.old.bad{background:var(--bad);color:var(--bg)}
 #sheet,#menu,#note{flex:none;border-top:1px solid var(--line);background:var(--panel);padding:10px 12px}
 .row{display:flex;align-items:center;gap:8px}
 .row+.row{margin-top:8px}

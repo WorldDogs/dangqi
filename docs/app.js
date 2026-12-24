@@ -38,6 +38,11 @@ function draw() {
     n.style.top = `calc(var(--h) * ${(s - OPEN) / 60} + 1px)`;
     n.style.height = `calc(var(--h) * ${(b.e - s) / 60} - 2px)`;
   };
+  const label = (n, b) => {
+    const name = b.name.trim(), long = b.e - b.s;
+    if (name) make('b', '', n).textContent = name;
+    if (!name || long > 60) { make('span', '', n).textContent = clock(b.s); if (long > 30) make('span', '', n).textContent = clock(b.e); }
+  };
   for (let i = 0; i < 7; i++) {
     const k = addDays(start, i), d = toDate(k), isNow = k === today ? ' now' : '';
     const h = make('div', isNow, days);
@@ -53,11 +58,13 @@ function draw() {
       const n = make('button', 'bk' + (draft?.id === b.id ? ' editing' : ''), col);
       place(n, b);
       n.setAttribute('aria-label', `${md(k)} ${span(b)} 已定 ${b.name}`);
-      if (b.name) make('b', '', n).textContent = b.name;
-      if (!b.name || b.e - b.s > 60) { make('span', '', n).textContent = clock(b.s); if (b.e - b.s > 30) make('span', '', n).textContent = clock(b.e); }
+      label(n, b);
       n.onclick = () => open({ ...b });
     }
-    if (draft?.date === k) place(make('div', 'draft' + (clash(list, draft) ? ' bad' : ''), col), draft);
+    if (draft?.date === k) {
+      const n = make('div', 'draft' + (draft.id ? ' old' : '') + (clash(list, draft) ? ' bad' : ''), col);
+      place(n, draft); label(n, draft);
+    }
   }
   $('range').textContent = `${md(start)} – ${md(addDays(start, 6))}`;
   $('date').value = start;
@@ -98,7 +105,7 @@ $('f-s').onchange = e => {
   form();
 };
 $('f-e').onchange = e => { draft.e = +e.target.value; form(); };
-$('f-name').oninput = e => { draft.name = e.target.value; };
+$('f-name').oninput = e => { draft.name = e.target.value; draw(); };
 $('sheet').onsubmit = e => {
   e.preventDefault();
   document.activeElement?.blur();
