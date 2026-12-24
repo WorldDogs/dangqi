@@ -1,5 +1,5 @@
-:root{color-scheme:light dark;--bg:#fff;--ink:#1b1f1e;--soft:#69716e;--line:#e4e8e6;--fill:#1f6f68;--on:#fff;--tint:#e3f0ee;--bad:#b3261e;--panel:#f5f7f6}
-@media(prefers-color-scheme:dark){:root{--bg:#151716;--ink:#eceeed;--soft:#98a19d;--line:#2a2f2d;--fill:#2f8a81;--on:#fff;--tint:#1d3330;--bad:#ff8a80;--panel:#1e2220}}
+:root{color-scheme:light dark;--bg:#fff;--ink:#1b1f1e;--soft:#69716e;--line:#e4e8e6;--half:#f1f4f3;--fill:#1f6f68;--on:#fff;--tint:#e3f0ee;--bad:#b3261e;--panel:#f5f7f6}
+@media(prefers-color-scheme:dark){:root{--bg:#151716;--ink:#eceeed;--soft:#98a19d;--line:#2a2f2d;--half:#1f2322;--fill:#2f8a81;--on:#fff;--tint:#1d3330;--bad:#ff8a80;--panel:#1e2220}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overscroll-behavior:none}
@@ -11,18 +11,21 @@ header{display:flex;align-items:center;padding:0 4px;flex:none}
 #prev,#next{font-size:26px;color:var(--soft)}
 #jump{position:relative;font-weight:600;padding:10px 2px;font-variant-numeric:tabular-nums}
 #jump input{position:absolute;inset:0;width:100%;height:100%;opacity:0;min-width:0}
-header button{min-width:36px}
-#today{color:var(--fill);padding:0 6px;white-space:nowrap;font-size:15px}
-#view{display:flex;flex:none}
-#view button{min-width:38px;padding:0;font-size:14px;color:var(--soft);display:grid;place-items:center;border-radius:0;background:linear-gradient(var(--panel),var(--panel)) center/100% 30px no-repeat}
+header button{min-width:32px}
+#today{color:var(--fill);padding:0 4px;white-space:nowrap;font-size:14px}
+#view{display:flex;flex:none;margin-left:auto}
+#today:not([hidden])+#view{margin-left:0}
+#view button{min-width:33px;padding:0;font-size:14px;color:var(--soft);display:grid;place-items:center;border-radius:0;background:linear-gradient(var(--panel),var(--panel)) center/100% 30px no-repeat}
 #view button[aria-pressed=true]{color:var(--on);font-weight:600;background-image:linear-gradient(var(--fill),var(--fill))}
 #today{margin-left:auto}
 #range{white-space:nowrap;font-size:15px}
 #more{color:var(--soft);font-size:20px}
-#days,#grid{display:grid;grid-template-columns:30px repeat(7,minmax(0,1fr))}
+#days,#grid{display:grid;grid-template-columns:42px repeat(7,minmax(0,1fr))}
 #days{flex:none;border-bottom:1px solid var(--line);padding-bottom:6px;text-align:center;font-size:11px;color:var(--soft)}
 #days b{display:block;font-size:17px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+#days button{min-width:0;min-height:42px;border-radius:9px;margin:0 2px;line-height:1.35}
 #days .now,#days .now b{color:var(--fill)}
+#days [aria-pressed=true],#days [aria-pressed=true] b{background:var(--fill);color:var(--on)}
 #scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
 #month{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(60px,1fr);max-height:640px}
 #month .wd{text-align:center;font-size:11px;color:var(--soft);padding:2px 0 6px}
@@ -31,26 +34,30 @@ header button{min-width:36px}
 #month .out{color:var(--soft);opacity:.55}
 #month .now{color:var(--fill);font-weight:600;background:color-mix(in srgb,var(--tint) 45%,transparent)}
 #month i{font-style:normal;font-size:12px;font-weight:600;line-height:20px;padding:0 7px;border-radius:10px;background:var(--fill);color:var(--on)}
+.hours{position:relative}
 .hours div{height:var(--h);font-size:10px;line-height:1;padding-top:2px;text-align:center;color:var(--soft);font-variant-numeric:tabular-nums}
+.hours .span{position:absolute;left:2px;right:2px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:3px 0;border-radius:4px;border-left:3px solid var(--fill);background:var(--tint);color:var(--ink);font-size:10.5px;font-weight:600;overflow:hidden}
 .col{position:relative;border-left:1px solid var(--line)}
-.col.now{background:color-mix(in srgb,var(--tint) 45%,transparent)}
-.cell{display:block;width:100%;height:var(--h);min-height:0;min-width:0;border-radius:0;border-top:1px solid var(--line)}
+.col.sel{background:color-mix(in srgb,var(--tint) 45%,transparent)}
+.cell{display:block;width:100%;height:var(--h);min-height:0;min-width:0;border-radius:0;border-top:1px solid var(--line);background:linear-gradient(var(--half),var(--half)) 0 50%/100% 1px no-repeat}
 .cell:active{background:var(--tint)}
 .hours div:first-child,.cell:first-child{border-top-color:transparent}
-.bk,.draft{position:absolute;left:1px;right:1px;min-width:0;min-height:0;border-radius:5px;overflow:hidden}
+.bk,.col .draft{position:absolute;left:1px;right:1px;min-width:0;min-height:0;border-radius:5px;overflow:hidden}
 .bk{min-height:12px}
 .bk{background:var(--fill);color:var(--on)}
-.bk,.draft{font-size:11px;line-height:1.25;padding:2px 1px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;font-variant-numeric:tabular-nums}
-.bk b,.draft b{font-weight:600;max-width:100%;overflow-wrap:anywhere}
+.bk,.col .draft{font-size:10.5px;line-height:11px;padding:0;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.text{max-width:100%;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical}
+.text b{font-weight:600}
+.text span{opacity:.82}
 .bk.editing{opacity:.35}
-.draft{border:2px dashed var(--fill);background:var(--tint);pointer-events:none;padding:0}
-.draft.old{border:0;padding:2px 1px;background:var(--fill);color:var(--on);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink);z-index:1}
-.draft.bad{border-color:var(--bad)}.draft.old.bad{background:var(--bad);color:var(--bg)}
+.col .draft{border:2px dashed var(--fill);background:var(--tint);pointer-events:none}
+.col .draft.old{border:0;background:var(--fill);color:var(--on);box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink);z-index:1}
+.col .draft.bad{border-color:var(--bad)}.col .draft.old.bad{background:var(--bad);color:var(--bg)}
 #sheet,#menu,#note{flex:none;border-top:1px solid var(--line);background:var(--panel);padding:10px 12px}
 .row{display:flex;align-items:center;gap:8px}
 .row+.row{margin-top:8px}
 #sheet input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;min-width:0}
-#f-date{flex:none;width:160px}#f-s,#f-e{flex:1}#f-name{flex:1}
+#f-date{flex:1}#f-s,#f-e{flex:1}#f-name{flex:1}
 #warn{margin:6px 0;color:var(--bad);font-size:14px}#warn:empty{margin:4px 0}
 #sheet button,#menu button{flex:1;border:1px solid var(--line);background:var(--bg)}
 #sheet #ok{background:var(--fill);border-color:var(--fill);color:var(--on);font-weight:600;flex:2}
@@ -58,3 +65,22 @@ header button{min-width:36px}
 #menu p{margin:0 0 10px;font-size:14px;color:var(--soft)}
 #note{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 12px;font-size:15px}
 #undo{color:var(--fill);font-weight:600}
+#day{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:4px 14px 20px}
+#day .sum{margin:0 0 10px;font-size:14px;color:var(--soft)}
+.card{display:block;width:100%;text-align:left;padding:12px 14px;border-left:4px solid var(--fill);border-radius:0 10px 10px 0;background:var(--panel)}
+.when{display:block;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+.when small{margin-left:8px;font-size:13px;font-weight:400;color:var(--soft)}
+.notes{display:flex;flex-wrap:wrap;gap:6px}
+.notes span{padding:3px 11px;border-radius:7px;background:var(--tint);font-size:16px;overflow-wrap:anywhere;min-width:0}
+.card .notes{margin-top:7px}
+.card.cur{background:var(--fill);color:var(--on)}
+.card.cur small{color:inherit;font-weight:600}
+.card.cur .notes span{background:rgb(255 255 255/.18)}
+.card.draft{outline:2px dashed var(--fill);outline-offset:2px}
+.card.draft.bad{outline-color:var(--bad)}
+.gap{display:flex;align-items:center;justify-content:space-between;width:100%;margin:0;padding:0 18px;font-size:14px;color:var(--soft);min-height:44px}
+p.gap{min-height:34px}
+.gap .plus{color:var(--fill);font-size:18px}
+.more{width:100%;margin-top:14px;border:1px dashed var(--line);color:var(--fill)}
+#sheet .notes{margin-top:8px}
+#sheet .notes span{font-size:14px;padding:2px 9px}

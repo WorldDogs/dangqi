@@ -20,15 +20,18 @@
   <label id="jump"><span id="range"></span><input id="date" type="date" aria-label="跳到某一天"></label>
   <button id="next" aria-label="后七天">›</button>
   <button id="today">今天</button>
-  <div id="view" role="group" aria-label="怎么看"><button id="v-week" aria-pressed="true" aria-label="按周看">周</button><button id="v-month" aria-pressed="false" aria-label="按月看">月</button></div>
+  <div id="view" role="group" aria-label="怎么看"><button id="v-day" aria-pressed="false" aria-label="按日看">日</button><button id="v-week" aria-pressed="true" aria-label="按周看">周</button><button id="v-month" aria-pressed="false" aria-label="按月看">月</button></div>
   <button id="more" aria-label="备份与恢复" aria-expanded="false">⋯</button>
 </header>
 <div id="days"></div>
 <main id="scroll"><div id="grid"></div></main>
+<main id="day" hidden></main>
 <main id="month" hidden></main>
 <form id="sheet" hidden>
-  <div class="row"><input id="f-date" type="date" aria-label="日期" required><input id="f-name" type="text" placeholder="客人（可不填）" aria-label="客人" autocomplete="off" enterkeyhint="done" maxlength="40"></div>
+  <div class="row"><input id="f-date" type="date" aria-label="日期" required></div>
   <div class="row"><input id="f-s" type="time" aria-label="开始时间" required><span>到</span><input id="f-e" type="time" aria-label="结束时间" required></div>
+  <div class="row"><input id="f-name" type="text" placeholder="备注，几条用空格隔开" aria-label="备注，几条用空格隔开" autocomplete="off" enterkeyhint="done" maxlength="100"></div>
+  <div id="f-notes" class="notes" hidden></div>
   <p id="warn" aria-live="polite"></p>
   <div class="row"><button type="button" id="del">删掉</button><button type="button" id="cancel">取消</button><button id="ok">定下</button></div>
 </form>

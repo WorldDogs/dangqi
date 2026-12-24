@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clash, latestEnd, draftAt, parse, addDays, addMonths, monthDays, clock, toWheel, fromWheel, CLOSE } from '../docs/core.js';
+import { clash, latestEnd, draftAt, parse, addDays, addMonths, monthDays, clock, toWheel, fromWheel, notes, lasting, CLOSE } from '../docs/core.js';
 const D = '2026-12-26';
 const b = (id, s, e, date = D) => ({ id, date, s: s * 60, e: e * 60, name: id });
 const list = [b('甲', 14, 16), b('乙', 18, 20)];
@@ -62,4 +62,9 @@ test('时间滚轮来回换算', () => {
   for (const m of [0, 5, 565, 860, 1439]) assert.equal(fromWheel(toWheel(m)), m);
   assert.equal(toWheel(565), '09:25');
   assert.equal(toWheel(CLOSE), '00:00');
+});
+test('备注按空格分开，全角空格、连着几个空格都行', () => {
+  assert.deepEqual(notes(' 蓝调　北山  两套衣服 '), ['蓝调', '北山', '两套衣服']);
+  assert.deepEqual(notes('  '), []);
+  assert.deepEqual([60, 90, 45, 330].map(lasting), ['1小时', '1小时30分', '45分', '5小时30分']);
 });

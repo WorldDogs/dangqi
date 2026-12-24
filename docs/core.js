@@ -10,6 +10,10 @@ export const clock = m => `${Math.floor(m / 60)}:${pad(m % 60)}`;
 export const toWheel = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 export const fromWheel = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 
+// 一行里用空格隔开的几条备注。只在显示时分开，存的还是原来那一行字。
+export const notes = name => name.split(/\s+/).filter(Boolean);
+export const lasting = m => (m >= 60 ? `${Math.floor(m / 60)}小时` : '') + (m % 60 ? `${m % 60}分` : '');
+
 export const onDay = (list, date) => list.filter(b => b.date === date).sort((a, b) => a.s - b.s);
 
 // 月历：周一开头，补齐前后几天，凑成整周。
