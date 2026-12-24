@@ -1,11 +1,14 @@
 // 档期规则：时间一律用「当天第几分钟」，日期用 YYYY-MM-DD。
-export const OPEN = 6 * 60, CLOSE = 24 * 60, STEP = 30;
+export const OPEN = 6 * 60, CLOSE = 24 * 60;
 
 const pad = n => String(n).padStart(2, '0');
 export const toKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const toDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
 export const addDays = (k, n) => { const d = toDate(k); d.setDate(d.getDate() + n); return toKey(d); };
 export const clock = m => `${Math.floor(m / 60)}:${pad(m % 60)}`;
+// 时间滚轮用 HH:MM；它没有 24:00，结束选 0:00 就是当天半夜。
+export const toWheel = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+export const fromWheel = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 
 export const onDay = (list, date) => list.filter(b => b.date === date).sort((a, b) => a.s - b.s);
 
@@ -30,11 +33,12 @@ export const latestEnd = (list, x) => {
   return next ? next.s : CLOSE;
 };
 
-// 点了某个钟点的格子：给出这一小时里第一个空的半点，默认两小时，不越过下一单。
+// 点了某个钟点的格子：从这一小时里第一个空着的分钟开始，默认两小时，不越过下一单。
 export const draftAt = (list, date, hour) => {
-  for (let s = hour; s < hour + 60; s += STEP) {
-    const x = { id: null, date, s, e: s + STEP, name: '' };
-    if (!clash(list, x)) return { ...x, e: Math.min(s + 120, latestEnd(list, x)) };
+  for (let s = hour; s < hour + 60;) {
+    const x = { id: null, date, s, e: s + 1, name: '' }, hit = clash(list, x);
+    if (!hit) return { ...x, e: Math.min(s + 120, latestEnd(list, x)) };
+    s = hit.e;
   }
   return null;
 };

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clash, latestEnd, draftAt, parse, addDays, addMonths, monthDays, clock, CLOSE } from '../docs/core.js';
+import { clash, latestEnd, draftAt, parse, addDays, addMonths, monthDays, clock, toWheel, fromWheel, CLOSE } from '../docs/core.js';
 const D = '2026-12-26';
 const b = (id, s, e, date = D) => ({ id, date, s: s * 60, e: e * 60, name: id });
 const list = [b('甲', 14, 16), b('乙', 18, 20)];
@@ -28,6 +28,8 @@ test('点格子：默认两小时，不越过下一单', () => {
   assert.equal(draftAt(list, D, 23 * 60).e, CLOSE);
   assert.equal(draftAt(list, D, 14 * 60), null);
   assert.equal(draftAt([b('甲', 14, 14.5)], D, 14 * 60).s, 14.5 * 60);
+  const tight = [{ ...b('甲', 14, 15), e: 14 * 60 + 20 }, { ...b('乙', 14, 15), s: 14 * 60 + 47, e: 15 * 60 }];
+  assert.deepEqual([draftAt(tight, D, 840).s, draftAt(tight, D, 840).e], [860, 887]);
 });
 test('跨月跨年', () => {
   assert.equal(addDays('2026-12-31', 1), '2027-01-01');
@@ -49,4 +51,15 @@ test('月历：周一开头、整周、不缺天', () => {
   }
   assert.equal(addMonths('2026-12-31', 1), '2027-01-01');
   assert.equal(addMonths('2027-01-31', -1), '2026-12-01');
+});
+test('按分钟：差一分钟就算撞，正好接上不算', () => {
+  const at = (s, e) => ({ id: '新', date: D, s, e, name: '' });
+  assert.equal(clash(list, at(13 * 60, 14 * 60 + 1))?.id, '甲');
+  assert.equal(clash(list, at(13 * 60 + 7, 14 * 60)), null);
+  assert.equal(clash(list, at(15 * 60 + 59, 17 * 60))?.id, '甲');
+});
+test('时间滚轮来回换算', () => {
+  for (const m of [0, 5, 565, 860, 1439]) assert.equal(fromWheel(toWheel(m)), m);
+  assert.equal(toWheel(565), '09:25');
+  assert.equal(toWheel(CLOSE), '00:00');
 });

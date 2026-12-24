@@ -28,7 +28,7 @@
 <main id="month" hidden></main>
 <form id="sheet" hidden>
   <div class="row"><input id="f-date" type="date" aria-label="日期" required><input id="f-name" type="text" placeholder="客人（可不填）" aria-label="客人" autocomplete="off" enterkeyhint="done" maxlength="40"></div>
-  <div class="row"><select id="f-s" aria-label="开始时间"></select><span>到</span><select id="f-e" aria-label="结束时间"></select></div>
+  <div class="row"><input id="f-s" type="time" aria-label="开始时间" required><span>到</span><input id="f-e" type="time" aria-label="结束时间" required></div>
   <p id="warn" aria-live="polite"></p>
   <div class="row"><button type="button" id="del">删掉</button><button type="button" id="cancel">取消</button><button id="ok">定下</button></div>
 </form>

@@ -1,4 +1,4 @@
-import { OPEN, CLOSE, STEP, toKey, toDate, addDays, addMonths, monthDays, clock, onDay, clash, latestEnd, draftAt, parse } from './core.js';
+import { OPEN, CLOSE, toKey, toDate, addDays, addMonths, monthDays, clock, toWheel, fromWheel, onDay, clash, latestEnd, draftAt, parse } from './core.js';
 
 const $ = id => document.getElementById(id);
 const STORE = 'dangqi.v1';
@@ -59,25 +59,28 @@ function draw() {
   const days = $('days'), grid = $('grid');
   days.textContent = ''; grid.textContent = '';
   make('span', '', days);
+  // 平时从 6 点画起；这几天里有更早的单子，就从那个钟点画起。
+  const week = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const open0 = Math.min(OPEN, ...[...list, draft].filter(b => b && week.includes(b.date)).map(b => Math.floor(b.s / 60) * 60));
   const hours = make('div', 'hours', grid);
-  for (let m = OPEN; m < CLOSE; m += 60) make('div', '', hours).textContent = m / 60;
+  for (let m = open0; m < CLOSE; m += 60) make('div', '', hours).textContent = m / 60;
   const place = (n, b) => {
-    const s = Math.max(b.s, OPEN);
-    n.style.top = `calc(var(--h) * ${(s - OPEN) / 60} + 1px)`;
-    n.style.height = `calc(var(--h) * ${(b.e - s) / 60} - 2px)`;
+    n.style.top = `calc(var(--h) * ${(b.s - open0) / 60} + 1px)`;
+    n.style.height = `calc(var(--h) * ${Math.max(b.e - b.s, 20) / 60} - 2px)`;
   };
   const label = (n, b) => {
-    const name = b.name.trim(), long = b.e - b.s;
-    if (name) make('b', '', n).textContent = name;
-    if (!name || long > 60) { make('span', '', n).textContent = clock(b.s); if (long > 30) make('span', '', n).textContent = clock(b.e); }
+    // 格子多高就写几行，先名字，再开始、结束。
+    const name = b.name.trim(), rows = Math.max(1, Math.floor((b.e - b.s) / 60 * 40 / 14));
+    const lines = [name && ['b', name], ['span', clock(b.s)], ['span', clock(b.e)]].filter(Boolean);
+    for (const [tag, text] of lines.slice(0, rows)) make(tag, '', n).textContent = text;
   };
   for (let i = 0; i < 7; i++) {
-    const k = addDays(start, i), d = toDate(k), isNow = k === today ? ' now' : '';
+    const k = week[i], d = toDate(k), isNow = k === today ? ' now' : '';
     const h = make('div', isNow, days);
     make('b', '', h).textContent = d.getDate();
     h.append(isNow ? '今天' : `周${'日一二三四五六'[d.getDay()]}`);
     const col = make('div', 'col' + isNow, grid);
-    for (let m = OPEN; m < CLOSE; m += 60) {
+    for (let m = open0; m < CLOSE; m += 60) {
       const c = make('button', 'cell', col);
       c.setAttribute('aria-label', `${md(k)} ${clock(m)}，定时间`);
       c.onclick = () => { const x = draftAt(list, k, m); if (x) open(x); };
@@ -90,7 +93,7 @@ function draw() {
       n.onclick = () => open({ ...b });
     }
     if (draft?.date === k) {
-      const n = make('div', 'draft' + (draft.id ? ' old' : '') + (clash(list, draft) ? ' bad' : ''), col);
+      const n = make('div', 'draft' + (draft.id ? ' old' : '') + (problem() ? ' bad' : ''), col);
       place(n, draft); label(n, draft);
     }
   }
@@ -99,22 +102,23 @@ function draw() {
   $('date').value = start;
 }
 
-function open(x) { draft = x; say(''); closeMenu(); $('f-name').value = x.name; form(); $('grid').querySelector('.draft')?.scrollIntoView({ block: 'nearest' }); }
+// 这一单现在为什么还不能定；能定就是空的。
+function problem() {
+  if (draft.e <= draft.s) return '结束要比开始晚；跨过半夜的，分成两天记';
+  const hit = clash(list, draft);
+  return hit ? `和${hit.name ? `「${hit.name}」` : '已定的'} ${span(hit)} 撞了，换个时间` : '';
+}
+// len：想拍多久。guess：时长还是默认给的，没人改过，可以自动让开下一单。
+function open(x) { draft = { ...x, len: x.e - x.s, guess: !x.id }; say(''); closeMenu(); $('f-name').value = x.name; form(); reveal(); }
+const reveal = () => $('grid').querySelector('.draft')?.scrollIntoView({ block: 'nearest' });
 function shut() { draft = null; form(); }
 function form() {
   $('sheet').hidden = !draft;
   if (draft) {
-    const others = onDay(list, draft.date).filter(b => b.id !== draft.id);
-    const opts = (el, from, to, value, taken) => {
-      el.textContent = '';
-      for (let m = from; m <= to; m += STEP) { const o = make('option', '', el); o.value = m; const t = taken(m); o.textContent = clock(m) + (t ? ' 已定' : ''); o.disabled = t && m !== value; }
-      el.value = value;
-    };
-    const hit = clash(list, draft);
-    opts($('f-s'), Math.min(OPEN, draft.s), CLOSE - STEP, draft.s, m => others.some(b => m >= b.s && m < b.e));
-    opts($('f-e'), draft.s + STEP, hit ? Math.max(draft.e, draft.s + STEP) : latestEnd(list, draft), draft.e, () => false);
-    $('f-date').value = draft.date;
-    $('warn').textContent = hit ? `和${hit.name ? `「${hit.name}」` : '已定的'} ${span(hit)} 撞了，换个时间` : '';
+    // 滚轮正开着时别重写同样的值，免得打断她转。
+    const put = (el, v) => { if (el.value !== v) el.value = v; };
+    put($('f-date'), draft.date); put($('f-s'), toWheel(draft.s)); put($('f-e'), toWheel(draft.e));
+    $('warn').textContent = problem();
     $('ok').textContent = draft.id ? '改好' : '定下';
     $('del').hidden = !draft.id;
   }
@@ -128,18 +132,23 @@ $('f-date').onchange = e => {
   form();
 };
 $('f-s').onchange = e => {
-  const len = draft.e - draft.s;
-  draft.s = +e.target.value;
-  draft.e = Math.min(draft.s + len, latestEnd(list, draft));
-  form();
+  if (!e.target.value) return form();
+  draft.s = fromWheel(e.target.value);
+  draft.e = Math.min(draft.s + draft.len, draft.guess ? latestEnd(list, draft) : CLOSE);
+  form(); reveal();
 };
-$('f-e').onchange = e => { draft.e = +e.target.value; form(); };
+$('f-e').onchange = e => {
+  if (!e.target.value) return form();
+  draft.e = fromWheel(e.target.value) || CLOSE;
+  if (draft.e > draft.s) { draft.len = draft.e - draft.s; draft.guess = false; }
+  form(); reveal();
+};
 $('f-name').oninput = e => { draft.name = e.target.value; draw(); };
 $('sheet').onsubmit = e => {
   e.preventDefault();
   document.activeElement?.blur();
-  if (clash(list, draft)) return form();
-  const b = { ...draft, name: draft.name.trim(), id: draft.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
+  if (problem()) return form();
+  const b = { date: draft.date, s: draft.s, e: draft.e, name: draft.name.trim(), id: draft.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
   commit([...list.filter(x => x.id !== b.id), b], `${draft.id ? '已改成' : '已定下'} ${md(b.date)} ${span(b)}`);
   $('sheet').hidden = !draft;
 };

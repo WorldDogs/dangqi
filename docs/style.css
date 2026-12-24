@@ -4,7 +4,7 @@
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overscroll-behavior:none}
 body{display:flex;flex-direction:column;height:100dvh;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,"PingFang SC",sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);-webkit-text-size-adjust:100%;touch-action:manipulation}
-button,select,input{font:inherit;color:inherit}
+button,input{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;min-width:44px;min-height:44px;border-radius:10px;cursor:pointer}
 :focus-visible{outline:2px solid var(--fill);outline-offset:-2px}
 header{display:flex;align-items:center;padding:0 4px;flex:none}
@@ -38,6 +38,7 @@ header button{min-width:36px}
 .cell:active{background:var(--tint)}
 .hours div:first-child,.cell:first-child{border-top-color:transparent}
 .bk,.draft{position:absolute;left:1px;right:1px;min-width:0;min-height:0;border-radius:5px;overflow:hidden}
+.bk{min-height:12px}
 .bk{background:var(--fill);color:var(--on)}
 .bk,.draft{font-size:11px;line-height:1.25;padding:2px 1px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;font-variant-numeric:tabular-nums}
 .bk b,.draft b{font-weight:600;max-width:100%;overflow-wrap:anywhere}
@@ -48,7 +49,7 @@ header button{min-width:36px}
 #sheet,#menu,#note{flex:none;border-top:1px solid var(--line);background:var(--panel);padding:10px 12px}
 .row{display:flex;align-items:center;gap:8px}
 .row+.row{margin-top:8px}
-#sheet input,#sheet select{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;min-width:0}
+#sheet input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px;min-width:0}
 #f-date{flex:none;width:160px}#f-s,#f-e{flex:1}#f-name{flex:1}
 #warn{margin:6px 0;color:var(--bad);font-size:14px}#warn:empty{margin:4px 0}
 #sheet button,#menu button{flex:1;border:1px solid var(--line);background:var(--bg)}
