@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>档期</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="档期">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151716" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="prev" aria-label="前七天">‹</button>
+  <label id="jump"><span id="range"></span><input id="date" type="date" aria-label="跳到某一天"></label>
+  <button id="next" aria-label="后七天">›</button>
+  <button id="today">今天</button>
+  <button id="more" aria-label="备份与恢复" aria-expanded="false">⋯</button>
+</header>
+<div id="days"></div>
+<main id="scroll"><div id="grid"></div></main>
+<form id="sheet" hidden>
+  <div class="row"><input id="f-date" type="date" aria-label="日期" required><input id="f-name" type="text" placeholder="客人（可不填）" aria-label="客人" autocomplete="off" enterkeyhint="done" maxlength="40"></div>
+  <div class="row"><select id="f-s" aria-label="开始时间"></select><span>到</span><select id="f-e" aria-label="结束时间"></select></div>
+  <p id="warn" aria-live="polite"></p>
+  <div class="row"><button type="button" id="del">删掉</button><button type="button" id="cancel">取消</button><button id="ok">定下</button></div>
+</form>
+<div id="menu" hidden>
+  <p>档期只存在这台手机里。删掉主屏幕上的图标，档期会一起没。</p>
+  <div class="row"><button id="backup">存一份备份</button><button id="restore">从备份恢复</button></div>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+</div>
+<div id="note" hidden><span id="note-text" aria-live="polite"></span><button id="undo">撤销</button></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

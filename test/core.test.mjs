@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { clash, latestEnd, draftAt, parse, addDays, clock, CLOSE } from '../docs/core.js';
+const D = '2026-12-26';
+const b = (id, s, e, date = D) => ({ id, date, s: s * 60, e: e * 60, name: id });
+const list = [b('甲', 14, 16), b('乙', 18, 20)];
+
+test('重叠、包住、被包住都算撞', () => {
+  for (const [s, e] of [[15, 17], [13, 15], [13, 17], [14.5, 15], [14, 16]])
+    assert.equal(clash(list, b('新', s, e))?.id, '甲', `${s}-${e}`);
+});
+test('首尾相接、别的日子不算撞', () => {
+  assert.equal(clash(list, b('新', 16, 18)), null);
+  assert.equal(clash(list, b('新', 12, 14)), null);
+  assert.equal(clash(list, b('新', 14, 16, '2026-12-27')), null);
+});
+test('改自己不和自己撞，但会和别人撞', () => {
+  assert.equal(clash(list, b('甲', 14, 17)), null);
+  assert.equal(clash(list, b('甲', 14, 19))?.id, '乙');
+});
+test('最晚只能到下一单开始', () => {
+  assert.equal(latestEnd(list, b('新', 16, 17)), 18 * 60);
+  assert.equal(latestEnd(list, b('新', 20, 21)), CLOSE);
+});
+test('点格子：默认两小时，不越过下一单', () => {
+  assert.deepEqual([draftAt(list, D, 13 * 60).s, draftAt(list, D, 13 * 60).e], [780, 840]);
+  assert.deepEqual([draftAt(list, D, 8 * 60).s, draftAt(list, D, 8 * 60).e], [480, 600]);
+  assert.equal(draftAt(list, D, 23 * 60).e, CLOSE);
+  assert.equal(draftAt(list, D, 14 * 60), null);
+  assert.equal(draftAt([b('甲', 14, 14.5)], D, 14 * 60).s, 14.5 * 60);
+});
+test('跨月跨年', () => {
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(addDays('2028-03-01', -1), '2028-02-29');
+  assert.equal(clock(570), '9:30');
+});
+test('备份原样读回，坏的整个不认', () => {
+  assert.deepEqual(parse(JSON.stringify(list)), list);
+  for (const bad of ['{}', '[{"id":"1"}]', JSON.stringify([...list, b('坏', 5, 4)]), JSON.stringify([b('坏', 1, 2, '2026-02-31')])])
+    assert.throws(() => parse(bad));
+});
