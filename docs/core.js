@@ -6,13 +6,24 @@ export const toKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.g
 export const toDate = k => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); };
 export const addDays = (k, n) => { const d = toDate(k); d.setDate(d.getDate() + n); return toKey(d); };
 export const clock = m => `${Math.floor(m / 60)}:${pad(m % 60)}`;
-// 时间滚轮用 HH:MM；它没有 24:00，结束选 0:00 就是当天半夜。
-export const toWheel = m => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
-export const fromWheel = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+// 照人说时间的顺序认：先小时后分钟，930 是 9:30，1430 是 14:30，停在哪都算数。
+// digits 是按过的数字；认不了就是 null。shown 是看到的样子，前 typed 个字是人按的，后面是替人补的。
+// open：小时还可能再按一位（1 可能是 14），full：已经按满。只有结束能到 24:00。
+export const typing = (digits, end = false) => {
+  if (!/^\d{1,4}$/.test(digits)) return null;
+  const two = Number(digits.slice(0, 2)), wide = digits.length > 1 && (digits[0] < '2' || two < 24 || end && two === 24);
+  const h = wide ? digits.slice(0, 2) : digits[0], mm = digits.slice(h.length);
+  if (mm.length > 2 || mm[0] > '5') return null;
+  const m = Number(h) * 60 + Number(mm.padEnd(2, '0'));
+  if (m > CLOSE) return null;
+  return { m, shown: `${h}:${mm.padEnd(2, '0')}`, typed: h.length + (mm ? 1 + mm.length : 0), open: digits.length === 1 && digits < '3', full: mm.length === 2 };
+};
+export const digitsOf = m => clock(m).replace(':', '');
 
 // 一行里用空格隔开的几条备注。只在显示时分开，存的还是原来那一行字。
 export const notes = name => name.split(/\s+/).filter(Boolean);
 export const lasting = m => (m >= 60 ? `${Math.floor(m / 60)}小时` : '') + (m % 60 ? `${m % 60}分` : '');
+export const brief = m => m > 60 && m % 60 === 30 ? `${m / 60}小时` : lasting(m);
 
 export const onDay = (list, date) => list.filter(b => b.date === date).sort((a, b) => a.s - b.s);
 
@@ -37,11 +48,34 @@ export const latestEnd = (list, x) => {
   return next ? next.s : CLOSE;
 };
 
-// 点了某个钟点的格子：从这一小时里第一个空着的分钟开始，默认两小时，不越过下一单。
-export const draftAt = (list, date, hour) => {
+// 她平时拍多久，全从记过的档期里看，不另存。存的顺序就是记下的先后，只看最近 30 单。
+// 按次数多少排，一样多的，近的在前。
+const lengths = list => {
+  const seen = new Map();
+  for (const { s, e } of list.slice(-30).reverse()) seen.set(e - s, (seen.get(e - s) || 0) + 1);
+  return [...seen].sort((a, b) => b[1] - a[1]);
+};
+// 新的一单先给多长：最常拍的那种。至少记过两次才算常拍，不然两小时；不到一小时的（坐车之类）不当默认。
+export const usual = list => lengths(list).find(([len, n]) => n > 1 && len >= 60)?.[0] ?? 120;
+// 摆出来挑的四种，从短到长。must 是一定要在里面的。
+export const choices = (list, ...must) =>
+  [...new Set([...must, usual(list), ...lengths(list).map(x => x[0]), 120, 60, 180, 240])].slice(0, 4).sort((a, b) => a - b);
+// 写过同样备注的那一单拍了多久：对上的条数多的优先，一样多就取最近的。没写过就是 null。
+export const recall = (list, name) => {
+  const want = new Set(notes(name));
+  let best = 0, len = null;
+  for (const b of list) {
+    const n = new Set(notes(b.name).filter(x => want.has(x))).size;
+    if (n && n >= best) { best = n; len = b.e - b.s; }
+  }
+  return len;
+};
+
+// 点了某个钟点的格子：从这一小时里第一个空着的分钟开始，拍 len 分钟，不越过下一单。
+export const draftAt = (list, date, hour, len = 120) => {
   for (let s = hour; s < hour + 60;) {
     const x = { id: null, date, s, e: s + 1, name: '' }, hit = clash(list, x);
-    if (!hit) return { ...x, e: Math.min(s + 120, latestEnd(list, x)) };
+    if (!hit) return { ...x, e: Math.min(s + len, latestEnd(list, x)) };
     s = hit.e;
   }
   return null;

@@ -1,4 +1,4 @@
-import { OPEN, CLOSE, toKey, toDate, addDays, addMonths, monthDays, clock, toWheel, fromWheel, onDay, notes, lasting, clash, latestEnd, draftAt, parse } from './core.js';
+import { OPEN, CLOSE, toKey, toDate, addDays, addMonths, monthDays, clock, typing, digitsOf, onDay, notes, lasting, brief, usual, choices, recall, clash, latestEnd, draftAt, parse } from './core.js';
 
 const $ = id => document.getElementById(id);
 const STORE = 'dangqi.v1';
@@ -7,6 +7,7 @@ const md = k => { const d = toDate(k); return `${d.getMonth() + 1}月${d.getDate
 const span = b => `${clock(b.s)}–${clock(b.e)}`;
 const make = (tag, cls, parent) => { const n = document.createElement(tag); if (cls) n.className = cls; parent?.append(n); return n; };
 
+let pad = null; // 数字键正开着就有值
 let today = now(), start = today, list = [], draft = null, before = null, broken = false;
 // view：正在按日、周、月哪种看；start：周从哪天开始；day：选中的那天；month：月历是哪个月；rowH：周里一小时多高。
 let view = 'week', day = today, month = null, rowH = 40, picked = false; // picked：day 是人点的，不是自动选的
@@ -22,7 +23,7 @@ function commit(next, text) {
   if (broken) return say('存着的档期读不出来，先从备份恢复，免得盖掉原来的');
   try { localStorage.setItem(STORE, JSON.stringify(next)); }
   catch { return say('没存上，手机可能没空间了'); }
-  before = list; list = next; draft = null; $('sheet').hidden = true;
+  before = list; list = next; draft = pad = null; $('sheet').hidden = true;
   say(text, true); draw();
 }
 function say(text, undoable = false) {
@@ -78,7 +79,7 @@ function drawDay() {
   const rows = booked.filter(b => b.id !== draft?.id);
   if (draft?.date === day) rows.push(draft);
   rows.sort((a, b) => a.s - b.s);
-  const add = (s, e) => () => open({ id: null, date: day, s, e: Math.min(s + 120, e), name: '' });
+  const add = (s, e) => () => open({ id: null, date: day, s, e: Math.min(s + usual(list), e), name: '' });
   let end = null;
   for (const b of rows) {
     if (end !== null && b.s > end) {
@@ -156,7 +157,7 @@ function drawWeek() {
     for (let m = open0; m < CLOSE; m += 60) {
       const c = make('button', 'cell', col);
       c.setAttribute('aria-label', `${md(k)} ${clock(m)}，定时间`);
-      c.onclick = () => { const x = draftAt(list, k, m); if (x) open(x); };
+      c.onclick = () => { const x = draftAt(list, k, m, usual(list)); if (x) open(x); };
     }
     for (const b of onDay(list, k)) {
       const n = make('button', 'bk' + (draft?.id === b.id ? ' editing' : ''), col);
@@ -180,18 +181,33 @@ function problem() {
   const hit = clash(list, draft);
   return hit ? `和${hit.name ? `「${hit.name}」` : '已定的'} ${span(hit)} 撞了，换个时间` : '';
 }
-// len：想拍多久。guess：时长还是默认给的，没人改过，可以自动让开下一单。
-function open(x) { draft = { ...x, len: x.e - x.s, guess: !x.id }; day = x.date; picked = true; say(''); closeMenu(); $('f-name').value = x.name; form(); reveal(); }
+// len：想拍多久；base：没人改时用的时长。guess：时长还是替她选的，没人改过，可以自动让开下一单、跟着备注换。
+function open(x) {
+  const len = x.id ? x.e - x.s : usual(list);
+  draft = { ...x, len, base: len, guess: !x.id, picks: choices(list, len) };
+  pad = null; day = x.date; picked = true; say(''); closeMenu(); $('f-name').value = x.name; form(); reveal();
+}
 const reveal = () => $(view === 'day' ? 'day' : 'grid').querySelector('.draft')?.scrollIntoView({ block: 'nearest' });
-function shut() { draft = null; form(); }
+function shut() { draft = pad = null; form(); }
 function form() {
   $('sheet').hidden = !draft;
   if (draft) {
-    // 滚轮正开着时别重写同样的值，免得打断她转。
-    const put = (el, v) => { if (el.value !== v) el.value = v; };
-    put($('f-date'), draft.date); put($('f-s'), toWheel(draft.s)); put($('f-e'), toWheel(draft.e));
+    if ($('f-date').value !== draft.date) $('f-date').value = draft.date;
+    $('f-md').textContent = md(draft.date); $('f-wd').textContent = weekday(draft.date);
+    for (const w of ['s', 'e']) {
+      const n = $(`f-${w}`), on = pad?.which === w, t = on && typing(pad.digits, w === 'e');
+      n.textContent = t ? t.shown.slice(0, t.typed) : clock(draft[w]);
+      // 还没按到、先替她补上的那几位，颜色浅一点。
+      if (t) make('i', '', n).textContent = t.shown.slice(t.typed);
+      n.setAttribute('aria-expanded', String(on));
+      n.setAttribute('aria-label', `${w === 's' ? '开始' : '结束'} ${t ? t.shown : clock(draft[w])}，点一下用数字键输`);
+    }
+    for (const n of $('f-min').querySelectorAll('button')) n.setAttribute('aria-pressed', String(draft.s % 60 === Number(n.value)));
+    drawPicks();
+    $('pad').hidden = !pad; $('f-min').hidden = $('f-note').hidden = !!pad;
+    if (pad) for (const n of $('pad').querySelectorAll('[value]')) n.disabled = !after(n.value);
     $('warn').textContent = problem();
-    const box = $('f-notes'); box.textContent = ''; box.hidden = notes(draft.name).length < 2; chips(box, draft.name);
+    const box = $('f-notes'); box.textContent = ''; box.hidden = !!pad || notes(draft.name).length < 2; chips(box, draft.name);
     $('ok').textContent = draft.id ? '改好' : '定下';
     $('del').hidden = !draft.id;
   }
@@ -204,23 +220,100 @@ $('f-date').onchange = e => {
   if (draft.date < start || draft.date > addDays(start, 6)) start = draft.date;
   form();
 };
-$('f-s').onchange = e => {
-  if (!e.target.value) return form();
-  draft.s = fromWheel(e.target.value);
-  draft.e = Math.min(draft.s + draft.len, draft.guess ? latestEnd(list, draft) : CLOSE);
+$('f-date').onclick = e => { try { e.target.showPicker(); } catch { /* 老系统点一下自己会弹 */ } };
+
+// 换开始时间，拍多久不变，结束跟着走。
+function setStart(s) {
+  draft.s = s;
+  draft.e = Math.min(s + draft.len, draft.guess ? latestEnd(list, draft) : CLOSE);
+}
+function setEnd(e) {
+  draft.e = e;
+  if (e > draft.s) { draft.len = e - draft.s; draft.guess = false; }
+}
+for (const m of [0, 15, 30, 45]) {
+  const n = make('button', '', $('f-min'));
+  n.type = 'button'; n.value = m; n.textContent = `:${String(m).padStart(2, '0')}`;
+  n.onclick = () => { setStart(draft.s - draft.s % 60 + m); form(); reveal(); };
+}
+function drawPicks() {
+  const box = $('f-len');
+  if (box.dataset.for !== String(draft.picks)) {
+    box.dataset.for = draft.picks;
+    box.querySelectorAll('button').forEach(n => n.remove());
+    for (const len of draft.picks) {
+      const n = make('button', brief(len).length > 5 ? 'long' : '', box);
+      n.type = 'button'; n.value = len; n.textContent = brief(len);
+      n.onclick = () => { settle(); draft.len = len; draft.guess = false; draft.e = Math.min(draft.s + len, CLOSE); if (pad) pad.digits = ''; form(); reveal(); };
+    }
+  }
+  for (const n of box.querySelectorAll('button')) n.setAttribute('aria-pressed', String(Number(n.value) === draft.e - draft.s));
+}
+
+// 数字键：pad.which 正在输开始还是结束，pad.digits 按过哪几个数字。
+// 再按 key 会变成什么；按不出一个时间的就是 null。开始按满了接着按，就是在输结束；结束按满了接着按是重输。
+function after(key) {
+  const { which, digits } = pad;
+  const next = typing(digits, which === 'e')?.full ? { which: 'e', digits: key } : { which, digits: digits + key };
+  return typing(next.digits, next.which === 'e') && next;
+}
+// 只按了 1，还可能是 14：先不挪档期，等下一位，或者等她去做别的，再当 1:00。
+function apply(sure) {
+  const t = pad && typing(pad.digits, pad.which === 'e');
+  if (!t || t.open && !sure) return;
+  if (pad.which === 's') { if (t.m !== draft.s) setStart(t.m); } else setEnd(t.m || CLOSE);
+}
+const settle = () => apply(true);
+function press(key) {
+  if (key === '⌫') {
+    // 还没按过数字就退格，是想改掉原来的最后一位。
+    pad.digits = (pad.digits || digitsOf(draft[pad.which])).slice(0, -1);
+  } else {
+    const next = after(key);
+    if (!next) return;
+    pad = next;
+  }
+  apply(false); form(); reveal();
+}
+for (const key of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '备注', '0', '⌫']) {
+  const digit = /\d/.test(key), n = make('button', digit ? '' : 'fn', $('pad'));
+  n.type = 'button'; n.textContent = key;
+  if (digit) n.value = key;
+  if (key === '⌫') n.setAttribute('aria-label', '退一位');
+  n.onclick = key === '备注' ? () => { settle(); pad = null; form(); $('f-name').focus(); } : () => press(key);
+}
+for (const which of ['s', 'e']) $(`f-${which}`).onclick = () => {
+  settle();
+  document.activeElement?.blur();
+  pad = pad?.which === which ? null : { which, digits: '' };
   form(); reveal();
 };
-$('f-e').onchange = e => {
-  if (!e.target.value) return form();
-  draft.e = fromWheel(e.target.value) || CLOSE;
-  if (draft.e > draft.s) { draft.len = draft.e - draft.s; draft.guess = false; }
-  form(); reveal();
+// 接着键盘的时候，数字直接按。
+addEventListener('keydown', e => {
+  if (!pad || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'INPUT') return;
+  if (/^\d$/.test(e.key)) press(e.key);
+  else if (e.key === 'Backspace') press('⌫');
+  else if (e.key === 'Enter' && e.target === document.body) $('sheet').requestSubmit();
+  else return;
+  e.preventDefault();
+});
+$('f-name').oninput = e => {
+  draft.name = e.target.value;
+  // 写过同样的备注，时长就先用那次的；她自己选过时长的不动。
+  if (draft.guess) {
+    const len = recall(list, draft.name) ?? draft.base;
+    if (len !== draft.len) { draft.len = len; draft.picks = choices(list, len); setStart(draft.s); }
+  }
+  form();
 };
-$('f-name').oninput = e => { draft.name = e.target.value; form(); };
 $('sheet').onsubmit = e => {
   e.preventDefault();
   document.activeElement?.blur();
+  // 只按了一位小时（1 多半是没按完的 14）：先摆出当成了几点，看过再点一次才存。
+  const half = pad && typing(pad.digits, pad.which === 'e')?.open && pad.which;
+  settle(); pad = null;
   if (problem()) return form();
+  if (half) { form(); reveal(); $('warn').textContent = `${half === 's' ? '开始' : '结束'}只按了一位，当成 ${clock(draft[half])}；没错就再点一次`; return; }
   const b = { date: draft.date, s: draft.s, e: draft.e, name: draft.name.trim(), id: draft.id || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}` };
   commit([...list.filter(x => x.id !== b.id), b], `${draft.id ? '已改成' : '已定下'} ${md(b.date)} ${span(b)}`);
 };
